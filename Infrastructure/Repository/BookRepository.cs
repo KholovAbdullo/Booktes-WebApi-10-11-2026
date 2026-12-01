@@ -1,3 +1,4 @@
+using Domain.Filters;
 using Domain.Interfaces;
 using Domain.Models;
 using Infrastructure.Data;
@@ -48,9 +49,49 @@ public class BookRepository(Database database):IBookRepository
         return await data.Books.CountAsync();
     }
 
-    public async Task<List<Books>> GetBooks()
+    public async Task<(List<Books> books, int TotalCount)> GetBooks(BookFilter filter)
     {
-        return await data.Books.Include(x=>x.Author).Include(x=>x.Genre).ToListAsync();
+        IQueryable<Books> book=data.Books.AsNoTracking();
+
+        if (!string.IsNullOrWhiteSpace(filter.Title))
+        {
+            book=book.Where(x=>x.Title.ToLower().Contains(filter.Title.ToLower()));
+        }
+
+        if (filter.Publishedyear.HasValue)
+        {
+            book=book.Where(x=>x.Publishedyear==filter.Publishedyear);
+        }
+
+        if (filter.Totalcopies.HasValue)
+        {
+            book=book.Where(x=>x.Totalcopies==filter.Totalcopies);
+        }
+
+        if (filter.AuthorId.HasValue)
+        {
+            book = book.Where(x=>x.AuthorId==filter.AuthorId);
+        }
+
+        if (filter.GenreId.HasValue)
+        {
+            book = book.Where(x=>x.GenreId==filter.GenreId);
+        }
+
+        var totalRecords = await book.CountAsync();
+        var offset = ((long)filter.Page - 1) * filter.PageSize;
+        if (offset > int.MaxValue)
+        {
+            return (new List<Books>(), totalRecords);
+        }
+
+        var pageBooks = await book
+            .OrderBy(x => x.Id)
+            .Skip((int)offset)
+            .Take(filter.PageSize)
+            .ToListAsync();
+
+        return (pageBooks, totalRecords);
     }
 
     public async Task<bool> UpdateBook(int id, Books book)

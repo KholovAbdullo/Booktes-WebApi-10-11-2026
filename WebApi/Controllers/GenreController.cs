@@ -1,6 +1,7 @@
 using Application.DTOs.Genres;
 using Application.Interfaces;
 using Application.Responses;
+using Domain.Filters;
 using Microsoft.AspNetCore.Mvc;
 
 namespace WebApi.Controllers;
@@ -36,9 +37,9 @@ public class GenreController(IGenreService genreService) : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ApiResponse<List<GenreDto>>> GetGenres()
+    public async Task<PagedResponse<List<GenreDto>>> GetGenres([FromQuery]GenreFilter filter)
     {
-        return await service.GetGenres();
+        return await service.GetGenres(filter);
     }
 
     [HttpGet("statistic/{genreId}")]

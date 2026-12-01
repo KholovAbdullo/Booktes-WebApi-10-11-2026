@@ -2,6 +2,7 @@ using System.Net;
 using Application.DTOs.Books;
 using Application.Interfaces;
 using Application.Responses;
+using Domain.Filters;
 using Domain.Interfaces;
 using Domain.Models;
 
@@ -57,10 +58,13 @@ public class BookService(IBookRepository bookRepository):IBookService
         return new ApiResponse<BookDto>(HttpStatusCode.OK, "Book!", res);
     }
 
-    public async Task<ApiResponse<List<BookDto>>> GetBooks()
+    public async Task<PagedResponse<List<BookDto>>> GetBooks(BookFilter? filter)
     {
-        var res = await books.GetBooks();
-        var book = res.Select(b=>new BookDto
+        filter ??= new BookFilter();
+        filter.Page = Math.Max(1, filter.Page);
+        filter.PageSize = Math.Clamp(filter.PageSize, 1, 100);
+        var (book, totalRecords) = await books.GetBooks(filter);
+        var Book = book.Select(b=>new BookDto
         {
             Id=b.Id,
             Title=b.Title,
@@ -70,7 +74,8 @@ public class BookService(IBookRepository bookRepository):IBookService
             GenreId=b.GenreId
         }).ToList();
 
-        return new ApiResponse<List<BookDto>>(HttpStatusCode.OK, "List Books!", book);
+        var totalPages = (int)Math.Ceiling(totalRecords / (double)filter.PageSize);
+        return new PagedResponse<List<BookDto>>(HttpStatusCode.OK, "List Books!", Book,totalRecords,filter.Page,filter.PageSize,totalPages);
     }
 
     public async Task<ApiResponse<BookStatisticDto>> GetBookStatistic(int year)

@@ -1,6 +1,7 @@
 using Application.DTOs.Books;
 using Application.Interfaces;
 using Application.Responses;
+using Domain.Filters;
 using Microsoft.AspNetCore.Mvc;
 
 namespace WebApi.Controllers;
@@ -36,9 +37,9 @@ public class BookController(IBookService bookService) : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ApiResponse<List<BookDto>>> GetBooks()
+    public async Task<PagedResponse<List<BookDto>>> GetBooks([FromQuery]BookFilter filter)
     {
-        return await service.GetBooks();
+        return await service.GetBooks(filter);
     }
 
     [HttpGet("statistic/{year}")]

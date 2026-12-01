@@ -1,3 +1,4 @@
+using Domain.Filters;
 using Domain.Interfaces;
 using Domain.Models;
 using Infrastructure.Data;
@@ -44,9 +45,28 @@ public class GenreRepository(Database database):IGenreRepository
         return res;
     }
 
-    public async Task<List<Genres>> GetGenres()
+    public async Task<(List<Genres> genres, int TotalCount)> GetGenres(GenreFilter filter)
     {
-        return await data.Genres.Include(x=>x.Books).ToListAsync();
+        IQueryable<Genres> genre = data.Genres.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(filter.Name))
+        {
+            genre=genre.Where(x=>x.Name.ToLower().Contains(filter.Name.ToLower()));
+        }
+
+        var totalRecords = await genre.CountAsync();
+        var offset = ((long)filter.Page - 1) * filter.PageSize;
+        if (offset > int.MaxValue)
+        {
+            return (new List<Genres>(), totalRecords);
+        }
+
+        var pageBooks = await genre
+            .OrderBy(x => x.Id)
+            .Skip((int)offset)
+            .Take(filter.PageSize)
+            .ToListAsync();
+
+        return (pageBooks, totalRecords);
     }
 
     public async Task<int> GetGenresAmount()

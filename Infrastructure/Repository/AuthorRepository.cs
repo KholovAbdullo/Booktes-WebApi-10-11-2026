@@ -1,3 +1,4 @@
+using Domain.Filters;
 using Domain.Interfaces;
 using Domain.Models;
 using Infrastructure.Data;
@@ -37,9 +38,38 @@ public class AuthorRepository(Database database):IAuthorRepository
         return res;
     }
 
-    public async Task<List<Authors>> GetAuthors()
+    public async Task<(List<Authors> authors, int TotalCount)> GetAuthors(AuthorFilter filter)
     {
-        return await data.Authors.Include(x=>x.Books).ToListAsync();
+        IQueryable<Authors> author=data.Authors.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(filter.Fullname))
+        {
+            author=author.Where(x=>x.Fullname.ToLower().Contains(filter.Fullname.ToLower()));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.Country))
+        {
+            author=author.Where(x=>x.Country.ToLower().Contains(filter.Country.ToLower()));
+        }
+
+        if (filter.Birthyear.HasValue)
+        {
+            author = author.Where(x=>x.Birthyear==filter.Birthyear);
+        }
+
+        var totalRecords = await author.CountAsync();
+        var offset = ((long)filter.Page - 1) * filter.PageSize;
+        if (offset > int.MaxValue)
+        {
+            return (new List<Authors>(), totalRecords);
+        }
+
+        var pageAuthors = await author
+            .OrderBy(x => x.Id)
+            .Skip((int)offset)
+            .Take(filter.PageSize)
+            .ToListAsync();
+
+        return (pageAuthors, totalRecords);
     }
 
     public async Task<int> GetAuthorsAmount()

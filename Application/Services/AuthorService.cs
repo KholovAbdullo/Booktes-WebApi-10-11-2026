@@ -3,6 +3,7 @@ using Application.DTOs;
 using Application.DTOs.Authors;
 using Application.Interfaces;
 using Application.Responses;
+using Domain.Filters;
 using Domain.Interfaces;
 using Domain.Models;
 
@@ -54,10 +55,13 @@ public class AuthorService(IAuthorRepository authorRepository):IAuthorService
         return new ApiResponse<AuthorDto>(HttpStatusCode.OK, "Author!", author);
     }
 
-    public async Task<ApiResponse<List<AuthorDto>>> GetAuthors()
+    public async Task<PagedResponse<List<AuthorDto>>> GetAuthors(AuthorFilter? filter)
     {
-        var res = await authors.GetAuthors();
-        var author=res.Select(a=>new AuthorDto
+        filter ??= new AuthorFilter();
+        filter.Page = Math.Max(1, filter.Page);
+        filter.PageSize = Math.Clamp(filter.PageSize, 1, 100);
+        var (authorss, totalRecords) = await authors.GetAuthors(filter);
+        var author=authorss.Select(a=>new AuthorDto
         {
             Id=a.Id,
             Fullname=a.Fullname,
@@ -65,7 +69,8 @@ public class AuthorService(IAuthorRepository authorRepository):IAuthorService
             Birthyear=a.Birthyear
         }).ToList();
 
-        return new ApiResponse<List<AuthorDto>>(HttpStatusCode.OK, "List Authors!", author);
+        var totalPages = (int)Math.Ceiling(totalRecords / (double)filter.PageSize);
+        return new PagedResponse<List<AuthorDto>>(HttpStatusCode.OK, "List Authors!",author,totalRecords,filter.Page,filter.PageSize,totalPages);
     }
 
     public async Task<ApiResponse<AuthorStatisticDto>> GetAuthorStatistic(int authorId)

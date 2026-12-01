@@ -2,6 +2,7 @@ using Application.DTOs;
 using Application.DTOs.Authors;
 using Application.Interfaces;
 using Application.Responses;
+using Domain.Filters;
 using Microsoft.AspNetCore.Mvc;
 
 namespace WebApi.Controllers;
@@ -37,9 +38,9 @@ public class AuthorController(IAuthorService authorService) : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ApiResponse<List<AuthorDto>>> GetAuthors()
+    public async Task<PagedResponse<List<AuthorDto>>> GetAuthors([FromQuery]AuthorFilter filter)
     {
-        return await service.GetAuthors();
+        return await service.GetAuthors(filter);
     }
 
     [HttpGet("statistic/{authorId}")]

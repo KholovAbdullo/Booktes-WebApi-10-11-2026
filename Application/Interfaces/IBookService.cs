@@ -1,5 +1,6 @@
 using Application.DTOs.Books;
 using Application.Responses;
+using Domain.Filters;
 
 namespace Application.Interfaces;
 
@@ -9,6 +10,6 @@ public interface IBookService
     Task<ApiResponse<bool>> UpdateBook(int id,UpdateBookDto bookDto);
     Task<ApiResponse<bool>> DeleteBook(int id);
     Task<ApiResponse<BookDto>> GetBook(int id);
-    Task<ApiResponse<List<BookDto>>> GetBooks();
+    Task<PagedResponse<List<BookDto>>> GetBooks(BookFilter? filter);
     Task<ApiResponse<BookStatisticDto>> GetBookStatistic(int year);
 }

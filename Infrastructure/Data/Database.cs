@@ -11,6 +11,7 @@ public class Database(DbContextOptions<Database> options):DbContext(options)
      public DbSet<Authors> Authors { get; set; }
      public DbSet<Books> Books { get; set; }
      public DbSet<Genres> Genres { get; set;}
+     public DbSet<AppUser> AppUsers { get; set; }
 
      protected override void OnModelCreating(ModelBuilder modelBuilder)
      {
