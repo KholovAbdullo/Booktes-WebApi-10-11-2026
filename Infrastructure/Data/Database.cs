@@ -18,5 +18,6 @@ public class Database(DbContextOptions<Database> options):DbContext(options)
          modelBuilder.ApplyConfiguration(new AuthorsConfiguration());
          modelBuilder.ApplyConfiguration(new BooksConfiguration());
          modelBuilder.ApplyConfiguration(new GenresConfiguration()); 
+         modelBuilder.ApplyConfiguration(new AppUserConfiguration());
      }
 }

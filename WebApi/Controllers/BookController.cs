@@ -2,10 +2,11 @@ using Application.DTOs.Books;
 using Application.Interfaces;
 using Application.Responses;
 using Domain.Filters;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace WebApi.Controllers;
-
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class BookController(IBookService bookService) : ControllerBase
