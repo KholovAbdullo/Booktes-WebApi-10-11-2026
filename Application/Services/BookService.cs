@@ -1,16 +1,19 @@
 using System.Net;
+using System.Text.Json;
 using Application.DTOs.Books;
 using Application.Interfaces;
 using Application.Responses;
 using Domain.Filters;
 using Domain.Interfaces;
 using Domain.Models;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Application.Services;
 
-public class BookService(IBookRepository bookRepository):IBookService
+public class BookService(IBookRepository bookRepository,IMemoryCache cache):IBookService
 {
     private IBookRepository books = bookRepository;
+    private IMemoryCache _cache = cache;
 
     public async Task<ApiResponse<bool>> AddBook(CreateBookDto bookDto)
     {
@@ -59,24 +62,35 @@ public class BookService(IBookRepository bookRepository):IBookService
     }
 
     public async Task<PagedResponse<List<BookDto>>> GetBooks(BookFilter? filter)
-    {
-        filter ??= new BookFilter();
-        filter.Page = Math.Max(1, filter.Page);
-        filter.PageSize = Math.Clamp(filter.PageSize, 1, 100);
-        var (book, totalRecords) = await books.GetBooks(filter);
-        var Book = book.Select(b=>new BookDto
-        {
-            Id=b.Id,
-            Title=b.Title,
-            Publishedyear=b.Publishedyear,
-            Totalcopies=b.Totalcopies,
-            AuthorId=b.AuthorId,
-            GenreId=b.GenreId
-        }).ToList();
+{
+    filter ??= new BookFilter();
+    filter.Page = Math.Max(1, filter.Page);
+    filter.PageSize = Math.Clamp(filter.PageSize, 1, 100);
+    string cacheKey = $"books_{JsonSerializer.Serialize(filter)}";
 
-        var totalPages = (int)Math.Ceiling(totalRecords / (double)filter.PageSize);
-        return new PagedResponse<List<BookDto>>(HttpStatusCode.OK, "List Books!", Book,totalRecords,filter.Page,filter.PageSize,totalPages);
+    if (_cache.TryGetValue(cacheKey, out PagedResponse<List<BookDto>>? cached))
+    {
+        return cached!;
     }
+
+    var (book, totalRecords) = await books.GetBooks(filter);
+
+    var Book = book.Select(b => new BookDto
+    {
+        Id = b.Id,
+        Title = b.Title,
+        Publishedyear = b.Publishedyear,
+        Totalcopies = b.Totalcopies,
+        AuthorId = b.AuthorId,
+        GenreId = b.GenreId
+    }).ToList();
+
+    var totalPages = (int)Math.Ceiling(totalRecords / (double)filter.PageSize);
+    var response = new PagedResponse<List<BookDto>>(HttpStatusCode.OK,"List Books!",Book,totalRecords,filter.Page,filter.PageSize,totalPages);
+    _cache.Set(cacheKey, response, TimeSpan.FromMinutes(30));
+
+    return response;
+}
 
     public async Task<ApiResponse<BookStatisticDto>> GetBookStatistic(int year)
     {

@@ -1,30 +1,50 @@
+
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
-using Domain.Models;
+using Infrastructure.Models;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Infrastructure.Services;
 
-public class TokenService(IConfiguration configuration)
+public class TokenService(
+    IConfiguration configuration,
+    UserManager<AppUser> userManager)
 {
-    private IConfiguration configuration1 = configuration;
-    public string CreateToken(AppUser appUser)
+    private readonly IConfiguration _configuration = configuration;
+    private readonly UserManager<AppUser> _userManager = userManager;
+
+    public async Task<string> CreateToken(AppUser appUser)
     {
-        var claims = new[]
+        var roles = await _userManager.GetRolesAsync(appUser);
+
+        var claims = new List<Claim>
         {
-            new Claim(ClaimTypes.NameIdentifier, appUser.Id.ToString()),
-            new Claim(ClaimTypes.Name, appUser.Username)
+            new Claim(ClaimTypes.NameIdentifier, appUser.Id),
+            new Claim(ClaimTypes.Name, appUser.UserName ?? ""),
+            new Claim(ClaimTypes.GivenName, appUser.FullName)
         };
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuration1["Jwt:Key"]!));
-        var res = new SigningCredentials(key,SecurityAlgorithms.HmacSha256);
+
+        foreach (var role in roles)
+        {
+            claims.Add(new Claim(ClaimTypes.Role, role));
+        }
+
+        var key = new SymmetricSecurityKey(
+            Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!));
+
+        var credentials = new SigningCredentials(
+            key,
+            SecurityAlgorithms.HmacSha256);
+
         var token = new JwtSecurityToken(
-            issuer: configuration1["Jwt:Issuer"],
-            audience: configuration1["Jwt:Audience"],
+            issuer: _configuration["Jwt:Issuer"],
+            audience: _configuration["Jwt:Audience"],
             claims: claims,
             expires: DateTime.UtcNow.AddMinutes(60),
-            signingCredentials: res
+            signingCredentials: credentials
         );
 
         return new JwtSecurityTokenHandler().WriteToken(token);

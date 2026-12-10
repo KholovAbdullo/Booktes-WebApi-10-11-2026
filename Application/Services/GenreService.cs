@@ -1,16 +1,19 @@
 using System.Net;
+using System.Text.Json;
 using Application.DTOs.Genres;
 using Application.Interfaces;
 using Application.Responses;
 using Domain.Filters;
 using Domain.Interfaces;
 using Domain.Models;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Application.Services;
 
-public class GenreService(IGenreRepository genreRepository):IGenreService
+public class GenreService(IGenreRepository genreRepository,IMemoryCache cache):IGenreService
 {
     private IGenreRepository genres = genreRepository;
+    private IMemoryCache _cache = cache;
 
     public async Task<ApiResponse<bool>> AddGenre(CreateGenreDto genreDto)
     {
@@ -53,20 +56,34 @@ public class GenreService(IGenreRepository genreRepository):IGenreService
     }
 
     public async Task<PagedResponse<List<GenreDto>>> GetGenres(GenreFilter? filter)
-    {
-        filter ??= new GenreFilter();
-        filter.Page = Math.Max(1, filter.Page);
-        filter.PageSize = Math.Clamp(filter.PageSize, 1, 100);
-        var (Genres, totalRecords) = await genres.GetGenres(filter);
-        var genre = Genres.Select(g=>new GenreDto
-        {
-            Id=g.Id,
-            Name=g.Name
-        }).ToList();
+{
+    filter ??= new GenreFilter();
 
-        var totalPages = (int)Math.Ceiling(totalRecords / (double)filter.PageSize);
-        return new PagedResponse<List<GenreDto>>(HttpStatusCode.OK, "List Genres!", genre,totalRecords,filter.Page,filter.PageSize,totalPages);
+    filter.Page = Math.Max(1, filter.Page);
+    filter.PageSize = Math.Clamp(filter.PageSize, 1, 100);
+
+    string cacheKey = $"genres_{JsonSerializer.Serialize(filter)}";
+
+    if (_cache.TryGetValue(cacheKey, out PagedResponse<List<GenreDto>>? cached))
+    {
+        return cached!;
     }
+
+    var (Genres, totalRecords) = await genres.GetGenres(filter);
+
+    var genre = Genres.Select(g => new GenreDto
+    {
+        Id = g.Id,
+        Name = g.Name
+    }).ToList();
+
+    var totalPages = (int)Math.Ceiling(totalRecords / (double)filter.PageSize);
+    var response = new PagedResponse<List<GenreDto>>(HttpStatusCode.OK,"List Genres!",genre,totalRecords,filter.Page,filter.PageSize,totalPages);
+
+    _cache.Set(cacheKey, response, TimeSpan.FromMinutes(30));
+
+    return response;
+}
 
     public async Task<ApiResponse<GenreStatisticDto>> GetGenreStatistic(int genreId)
     {

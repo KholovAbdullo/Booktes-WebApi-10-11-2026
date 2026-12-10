@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Application.DTOs;
 using Application.DTOs.Authors;
 using Application.Interfaces;
@@ -6,12 +7,14 @@ using Application.Responses;
 using Domain.Filters;
 using Domain.Interfaces;
 using Domain.Models;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Application.Services;
 
-public class AuthorService(IAuthorRepository authorRepository):IAuthorService
+public class AuthorService(IAuthorRepository authorRepository, IMemoryCache cache):IAuthorService
 {
     private IAuthorRepository authors = authorRepository;
+    private IMemoryCache _cache = cache;
 
     public async Task<ApiResponse<bool>> AddAuthor(CreateAuthorDto authorDto)
     {
@@ -60,17 +63,26 @@ public class AuthorService(IAuthorRepository authorRepository):IAuthorService
         filter ??= new AuthorFilter();
         filter.Page = Math.Max(1, filter.Page);
         filter.PageSize = Math.Clamp(filter.PageSize, 1, 100);
-        var (authorss, totalRecords) = await authors.GetAuthors(filter);
-        var author=authorss.Select(a=>new AuthorDto
+        string cacheKey = $"authors_{JsonSerializer.Serialize(filter)}";
+
+        if (_cache.TryGetValue(cacheKey, out PagedResponse<List<AuthorDto>>? cached))
         {
-            Id=a.Id,
-            Fullname=a.Fullname,
-            Country=a.Country,
-            Birthyear=a.Birthyear
+            return cached!;
+        }
+
+        var (authorss, totalRecords) = await authors.GetAuthors(filter);
+        var author = authorss.Select(a => new AuthorDto
+        {
+            Id = a.Id,
+            Fullname = a.Fullname,
+            Country = a.Country,
+            Birthyear = a.Birthyear
         }).ToList();
 
         var totalPages = (int)Math.Ceiling(totalRecords / (double)filter.PageSize);
-        return new PagedResponse<List<AuthorDto>>(HttpStatusCode.OK, "List Authors!",author,totalRecords,filter.Page,filter.PageSize,totalPages);
+        var response = new PagedResponse<List<AuthorDto>>(HttpStatusCode.OK,"List Authors!",author,totalRecords,filter.Page,filter.PageSize,totalPages);
+        _cache.Set(cacheKey, response, TimeSpan.FromMinutes(30));
+        return response;
     }
 
     public async Task<ApiResponse<AuthorStatisticDto>> GetAuthorStatistic(int authorId)
