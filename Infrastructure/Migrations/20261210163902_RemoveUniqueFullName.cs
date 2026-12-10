@@ -249,8 +249,7 @@ namespace Infrastructure.Migrations
             migrationBuilder.CreateIndex(
                 name: "IX_AspNetUsers_FullName",
                 table: "AspNetUsers",
-                column: "FullName",
-                unique: true);
+                column: "FullName");
 
             migrationBuilder.CreateIndex(
                 name: "UserNameIndex",

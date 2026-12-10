@@ -8,6 +8,6 @@ public class AppUserConfiguration:IEntityTypeConfiguration<AppUser>
 {
     public void Configure(EntityTypeBuilder<AppUser> builder)
     {
-        builder.HasIndex(x=>x.FullName).IsUnique();
+        builder.HasIndex(x=>x.FullName);
     }
 }

@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Infrastructure.Migrations
 {
     [DbContext(typeof(Database))]
-    [Migration("20261210155610_RemoveUniqueFullName")]
+    [Migration("20261210163902_RemoveUniqueFullName")]
     partial class RemoveUniqueFullName
     {
         /// <inheritdoc />
@@ -161,8 +161,7 @@ namespace Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("FullName")
-                        .IsUnique();
+                    b.HasIndex("FullName");
 
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");
