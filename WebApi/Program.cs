@@ -131,7 +131,7 @@ builder.Services.AddQuartz(q =>
         .ForJob(jobKey)
         .WithIdentity("SendAllUsersEmailTrigger")
         .WithCronSchedule(
-            "0 0 15 * * ?",
+            "0 0 16 * * ?",
             x => x.InTimeZone(TimeZoneInfo.Local)
         ));
 });
